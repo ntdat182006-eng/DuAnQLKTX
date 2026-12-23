@@ -7,7 +7,7 @@ package btnhom;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import thanhvien5.TaiKhoan;
+import nguyenvandong.TaiKhoan;
 import javax.swing.*;
 import static btnhom.DuLieuKyTucXa.*;
 import static btnhom.XuLyDuLieu.*;
