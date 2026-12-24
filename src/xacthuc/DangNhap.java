@@ -2,17 +2,24 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
  */
-package btnhom;
+package xacthuc;
 
+import btnhom.TrangChu;
+import nguyenvandong.TaiKhoan;
+import static nguyenvandong.QuanLyTaiKhoan.timTaiKhoan;
+import static xacthuc.PhienDangNhap.nguoiDungHienTai;
 import javax.swing.*;
-import static btnhom.DuLieuKyTucXa.*;
-import static btnhom.XuLyDuLieu.*;
 
 /**
  *
  * @author Administrator
  */
 public class DangNhap extends javax.swing.JFrame {
+    private boolean xacNhan(java.awt.Component cha, String cauHoi){
+        return JOptionPane.showConfirmDialog(cha, cauHoi, "Xác nhận",
+                JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION;
+    }
+
     private final char kyTuAn;
 
     /**
@@ -22,8 +29,6 @@ public class DangNhap extends javax.swing.JFrame {
         initComponents();
         kyTuAn=txtMatKhau.getEchoChar();
         getRootPane().setDefaultButton(btnDangNhap);
-        setSize(820, 445);
-        setLocationRelativeTo(null);
     }
 
     private void chkHienMatKhauActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_chkHienMatKhauActionPerformed
@@ -33,7 +38,16 @@ public class DangNhap extends javax.swing.JFrame {
 
     private void btnDangNhapActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnDangNhapActionPerformed
         try{
-            dangNhap(txtTenDangNhap.getText(), new String(txtMatKhau.getPassword()));
+            String ten=txtTenDangNhap.getText().trim(),
+                   mk=new String(txtMatKhau.getPassword());
+            TaiKhoan tk=timTaiKhoan(ten);
+            if(tk==null || !MatKhau.dung(mk,tk.getMatKhau())){
+                throw new IllegalArgumentException("Sai tên đăng nhập hoặc mật khẩu.");
+            }
+            if(!tk.getTrangThai().equals("Hoạt động")){
+                throw new IllegalArgumentException("Tài khoản đã khóa.");
+            }
+            nguoiDungHienTai=tk;
             new TrangChu().setVisible(true);
             dispose();
         } catch (IllegalArgumentException ex){
@@ -78,6 +92,7 @@ public class DangNhap extends javax.swing.JFrame {
         btnDangKy = new javax.swing.JButton();
         btnThoat = new javax.swing.JButton();
 
+        setPreferredSize(new java.awt.Dimension(820, 445));
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
         setTitle("Quản lý ký túc xá");
         getContentPane().setLayout(new java.awt.BorderLayout(0, 0));
@@ -163,6 +178,7 @@ public class DangNhap extends javax.swing.JFrame {
         pnlThongTin.add(pnlNut, java.awt.BorderLayout.SOUTH);
         getContentPane().add(pnlThongTin, java.awt.BorderLayout.CENTER);
         pack();
+        setLocationRelativeTo(null);
     }// </editor-fold>//GEN-END:initComponents
 
     // Variables declaration - do not modify//GEN-BEGIN:variables

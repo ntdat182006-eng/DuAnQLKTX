@@ -4,7 +4,7 @@
  */
 package nguyenvandong;
 
-import btnhom.Nguoi;
+import nguyenthanhdat.Nguoi;
 import java.time.LocalDate;
 
 /**

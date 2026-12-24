@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS SinhVien (
     GioiTinh varchar(20) NOT NULL,
     DienThoai varchar(20) NOT NULL,
     Lop varchar(50) NOT NULL,
-    CCCD varchar(12) NOT NULL UNIQUE CHECK (CCCD REGEXP '^[0-9]{12}$')
+    CCCD varchar(50) NOT NULL UNIQUE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS NhanVien (
@@ -179,12 +179,7 @@ CREATE TABLE IF NOT EXISTS KhoanChi (
     FOREIGN KEY (MaToa) REFERENCES ToaNha(MaToa)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Đồng bộ khi hai cửa sổ cùng cập nhật và giữ số thứ tự kể cả khi xóa dòng.
-CREATE TABLE IF NOT EXISTS PhienBan (
-    ID int PRIMARY KEY,
-    LanGhi bigint NOT NULL
-) ENGINE=InnoDB;
-INSERT IGNORE INTO PhienBan VALUES (1,0);
+-- Giữ số thứ tự kể cả khi xóa dòng.
 CREATE TABLE IF NOT EXISTS SoThuTu (
     LoaiMa varchar(12) PRIMARY KEY,
     SoTiepTheo bigint NOT NULL
@@ -201,19 +196,14 @@ SET @themCot=IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_sche
 PREPARE themCot FROM @themCot;
 EXECUTE themCot;
 DEALLOCATE PREPARE themCot;
-START TRANSACTION;
-SELECT LanGhi INTO @phien FROM PhienBan WHERE ID=1 FOR UPDATE;
 UPDATE HopDong SET TrangThai=CASE
     WHEN TrangThai='Hủy' THEN 'Đã hủy'
     WHEN TrangThai='Thanh lý' OR NgayKetThuc<CURDATE() THEN 'Đã hết hạn'
     ELSE 'Đang hiệu lực' END
 WHERE TrangThai IN ('Hiệu lực','Thanh lý','Hủy');
-UPDATE PhienBan SET LanGhi=LanGhi+1 WHERE ID=1 AND ROW_COUNT()>0;
-COMMIT;
 
 -- Dữ liệu minh họa. Chỉ thêm khi các bảng nghiệp vụ trống, giữ nguyên tài khoản.
 START TRANSACTION;
-SELECT LanGhi INTO @phien FROM PhienBan WHERE ID=1 FOR UPDATE;
 SET @mau = NOT EXISTS(SELECT 1 FROM ToaNha)
     AND NOT EXISTS(SELECT 1 FROM Phong)
     AND NOT EXISTS(SELECT 1 FROM SinhVien)
@@ -558,6 +548,5 @@ INSERT INTO SoThuTu(LoaiMa,SoTiepTheo)
     SELECT 'TOA',5 WHERE @mau
     UNION ALL
     SELECT 'YC',10 WHERE @mau;
-UPDATE PhienBan SET LanGhi=LanGhi+1 WHERE ID=1 AND @mau;
 COMMIT;
 SELECT @mau AS DaThemDuLieuMau;

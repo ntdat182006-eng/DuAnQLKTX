@@ -2,44 +2,23 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
  */
-package btnhom;
+package xacthuc;
 
+import btnhom.KetNoiCSDL;
+import btnhom.TrangChu;
+import static nguyenvandong.QuanLyTaiKhoan.kiemTraTaiKhoan;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import nguyenvandong.TaiKhoan;
 import javax.swing.*;
-import static btnhom.DuLieuKyTucXa.*;
-import static btnhom.XuLyDuLieu.*;
+
 
 /**
  *
  * @author Administrator
  */
 public class DangKyTaiKhoan extends javax.swing.JFrame {
-
-    private void themCSDL(TaiKhoan x){
-        String sql="INSERT INTO TaiKhoan (TenDangNhap,HoTen,MatKhauHash,TrangThai) VALUES (?,?,?,?)";
-        try(Connection conn=KetNoiCSDL.ketNoi()){
-            try{
-                TrangChu.batDauGhi(conn);
-                try(PreparedStatement prest=conn.prepareStatement(sql)){
-                    prest.setString(1,x.getTenDangNhap());
-                    prest.setString(2,x.getHoTen());
-                    prest.setString(3,x.getMatKhau());
-                    prest.setString(4,x.getTrangThai());
-                    if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
-                }
-                TrangChu.luuGiaoDich(conn,null);
-            }catch(SQLException ex){
-                conn.rollback();
-                throw ex;
-            }
-        }catch(SQLException ex){
-            TrangChu.loiGhi(ex);
-        }
-    }
-
 
     private final char kyTuAn;
 
@@ -50,8 +29,6 @@ public class DangKyTaiKhoan extends javax.swing.JFrame {
         initComponents();
         kyTuAn=txtMatKhau.getEchoChar();
         getRootPane().setDefaultButton(btnTao);
-        setSize(820, 575);
-        setLocationRelativeTo(null);
     }
 
     private void chkHienMatKhauActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_chkHienMatKhauActionPerformed
@@ -63,12 +40,23 @@ public class DangKyTaiKhoan extends javax.swing.JFrame {
     private void btnTaoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnTaoActionPerformed
         try{
             String mk= new String(txtMatKhau.getPassword());
-            kiemTra(mk.equals(new String(txtXacNhan.getPassword())), "Mật khẩu xác nhận chưa khớp.");
+            if(!mk.equals(new String(txtXacNhan.getPassword()))){
+                throw new IllegalArgumentException("Mật khẩu xác nhận chưa khớp.");
+            }
             TaiKhoan tk= new TaiKhoan(txtTenDangNhap.getText(), txtHoTen.getText().trim(), mk, "Hoạt động");
             kiemTraTaiKhoan(tk, null);
             tk.setMatKhau(MatKhau.bam(mk));
-            dsTaiKhoan.add(tk);
-            themCSDL(tk);
+            String sql="INSERT INTO TaiKhoan (TenDangNhap,HoTen,MatKhauHash,TrangThai) VALUES (?,?,?,?)";
+            try(Connection conn=KetNoiCSDL.ketNoi();
+                PreparedStatement prest=conn.prepareStatement(sql)){
+                prest.setString(1,tk.getTenDangNhap());
+                prest.setString(2,tk.getHoTen());
+                prest.setString(3,tk.getMatKhau());
+                prest.setString(4,tk.getTrangThai());
+                if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
+            }catch(SQLException ex){
+                TrangChu.loiGhi(ex);
+            }
             JOptionPane.showMessageDialog(this, "Đăng ký thành công.");
             new DangNhap().setVisible(true);
             dispose();
@@ -113,6 +101,7 @@ public class DangKyTaiKhoan extends javax.swing.JFrame {
         btnTao = new javax.swing.JButton();
         btnQuayLai = new javax.swing.JButton();
 
+        setPreferredSize(new java.awt.Dimension(820, 575));
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
         setTitle("Quản lý ký túc xá");
         getContentPane().setLayout(new java.awt.BorderLayout(0, 0));
@@ -203,6 +192,7 @@ public class DangKyTaiKhoan extends javax.swing.JFrame {
         pnlThongTin.add(pnlNut, java.awt.BorderLayout.SOUTH);
         getContentPane().add(pnlThongTin, java.awt.BorderLayout.CENTER);
         pack();
+        setLocationRelativeTo(null);
     }// </editor-fold>//GEN-END:initComponents
 
     // Variables declaration - do not modify//GEN-BEGIN:variables

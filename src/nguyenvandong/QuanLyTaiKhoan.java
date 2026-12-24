@@ -4,99 +4,82 @@
  */
 package nguyenvandong;
 
+import java.util.Locale;
+import xacthuc.MatKhau;
+import static xacthuc.PhienDangNhap.nguoiDungHienTai;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.sql.ResultSet;
 import btnhom.KetNoiCSDL;
 import btnhom.TrangChu;
-import btnhom.GiaoDienChung;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
-import static btnhom.DuLieuKyTucXa.*;
-import static btnhom.XuLyDuLieu.*;
+
 
 /**
  *
  * @author Administrator
  */
 public class QuanLyTaiKhoan extends javax.swing.JPanel {
-    public static void docDuLieu(Statement st) throws SQLException{
-        try(ResultSet rs=st.executeQuery("SELECT * FROM TaiKhoan ORDER BY TenDangNhap")){
-            dsTaiKhoan.clear();
-            while(rs.next()){
-                TaiKhoan x= new TaiKhoan(rs.getString("TenDangNhap"), rs.getString("HoTen"),
-                        rs.getString("MatKhauHash"), rs.getString("TrangThai"));
-                dsTaiKhoan.add(x);
+    private boolean khop(Object[] dong, int cot, String tuKhoa){
+        for(int i=0;i<dong.length;i++){
+            if(cot>=0 && cot!=i){
+                continue;
+            }
+            String giaTri=dong[i].toString().toLowerCase(Locale.ROOT);
+            if(giaTri.contains(tuKhoa)){
+                return true;
+            }
+            if(giaTri.endsWith(" vnđ") && giaTri.replace(".", "").contains(tuKhoa)){
+                return true;
             }
         }
+        return false;
+    }
+    private boolean xacNhan(java.awt.Component cha, String cauHoi){
+        return JOptionPane.showConfirmDialog(cha, cauHoi, "Xác nhận",
+                JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION;
     }
 
-    private void themCSDL(TaiKhoan x){
-        String sql="INSERT INTO TaiKhoan (TenDangNhap,HoTen,MatKhauHash,TrangThai) VALUES (?,?,?,?)";
-        try(Connection conn=KetNoiCSDL.ketNoi()){
-            try{
-                TrangChu.batDauGhi(conn);
-                try(PreparedStatement prest=conn.prepareStatement(sql)){
-                    prest.setString(1,x.getTenDangNhap());
-                    prest.setString(2,x.getHoTen());
-                    prest.setString(3,x.getMatKhau());
-                    prest.setString(4,x.getTrangThai());
-                    if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
-                }
-                TrangChu.luuGiaoDich(conn,null);
-            }catch(SQLException ex){
-                conn.rollback();
-                throw ex;
-            }
-        }catch(SQLException ex){
-            TrangChu.loiGhi(ex);
+    private static void kiemTra(boolean dung, String loi){
+        if(!dung){
+            throw new IllegalArgumentException(loi);
         }
     }
+    private static String nhap(String s, String ten){
+        kiemTra(s!=null && !s.isBlank(), "Vui lòng nhập "+ten);
+        return s.trim();
+    }
+
+    private static TaiKhoan docTaiKhoan(ResultSet rs) throws SQLException{
+        TaiKhoan x= new TaiKhoan(rs.getString("TenDangNhap"), rs.getString("HoTen"),
+                rs.getString("MatKhauHash"), rs.getString("TrangThai"));
+        return x;
+    }
+
+    public static java.util.List<TaiKhoan> dsTaiKhoan(){
+        return KetNoiCSDL.truyVan("SELECT * FROM TaiKhoan ORDER BY TenDangNhap", QuanLyTaiKhoan::docTaiKhoan);
+    }
+
+    public static TaiKhoan timTaiKhoan(String ma){
+        return KetNoiCSDL.timMot("SELECT * FROM TaiKhoan WHERE TenDangNhap=?", QuanLyTaiKhoan::docTaiKhoan, ma);
+    }
+
 
     private void suaCSDL(TaiKhoan x){
         String sql="UPDATE TaiKhoan SET HoTen=?,MatKhauHash=?,TrangThai=? WHERE TenDangNhap=?";
-        try(Connection conn=KetNoiCSDL.ketNoi()){
-            try{
-                TrangChu.batDauGhi(conn);
-                try(PreparedStatement prest=conn.prepareStatement(sql)){
-                    prest.setString(1,x.getHoTen());
-                    prest.setString(2,x.getMatKhau());
-                    prest.setString(3,x.getTrangThai());
-                    prest.setString(4,x.getTenDangNhap());
-                    if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
-                }
-                TrangChu.luuGiaoDich(conn,null);
-            }catch(SQLException ex){
-                conn.rollback();
-                throw ex;
-            }
+        try(Connection conn=KetNoiCSDL.ketNoi();
+            PreparedStatement prest=conn.prepareStatement(sql)){
+            prest.setString(1,x.getHoTen());
+            prest.setString(2,x.getMatKhau());
+            prest.setString(3,x.getTrangThai());
+            prest.setString(4,x.getTenDangNhap());
+            if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
         }catch(SQLException ex){
             TrangChu.loiGhi(ex);
         }
     }
-
-    private void xoaCSDL(TaiKhoan x){
-        String sql="DELETE FROM TaiKhoan WHERE TenDangNhap=?";
-        try(Connection conn=KetNoiCSDL.ketNoi()){
-            try{
-                TrangChu.batDauGhi(conn);
-                try(PreparedStatement prest=conn.prepareStatement(sql)){
-                    prest.setString(1,x.getTenDangNhap());
-                    if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
-                }
-                TrangChu.luuGiaoDich(conn,null);
-            }catch(SQLException ex){
-                conn.rollback();
-                throw ex;
-            }
-        }catch(SQLException ex){
-            TrangChu.loiGhi(ex);
-        }
-    }
-
-
 
     private boolean dangNap;
 
@@ -110,7 +93,6 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
             TaiKhoan x=new TaiKhoan(cu.getTenDangNhap(),cu.getHoTen(),cu.getMatKhau(),tt);
             kiemTraTaiKhoan(x,cu);
             suaCSDL(x);
-            dsTaiKhoan.set(dsTaiKhoan.indexOf(cu),x);
             tblTaiKhoan.setValueAt(tt,k,2);
             lblSoDong.setText("Đã lưu trạng thái của "+cu.getTenDangNhap());
         }catch(IllegalArgumentException ex){
@@ -136,43 +118,31 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
         model.setRowCount(0);
         String tuKhoa=txtTim.getText().trim().toLowerCase(java.util.Locale.ROOT);
         int cot=cboTieuChi.getSelectedIndex()-1;
-        for(TaiKhoan x:dsTaiKhoan){
+        for(TaiKhoan x:dsTaiKhoan()){
             Object[] dong= { x.getTenDangNhap(), x.getHoTen(), x.getTrangThai() };
             if(khop(dong, cot, tuKhoa)){
                 model.addRow(dong);
             }
         }
         lblSoDong.setText("Số dòng: "+model.getRowCount());
-        GiaoDienChung.canCot(tblTaiKhoan);
     }
     private TaiKhoan daChon(){
         int dong=tblTaiKhoan.getSelectedRow();
         kiemTra(dong>=0, "Hãy chọn một dòng trong bảng.");
-        return timTaiKhoan(tblTaiKhoan.getValueAt(dong, 0).toString());
+        TaiKhoan banGhi=timTaiKhoan(tblTaiKhoan.getValueAt(dong, 0).toString());
+        kiemTra(banGhi!=null, "Bản ghi không còn tồn tại. Hãy làm mới danh sách.");
+        return banGhi;
     }
-    private void kiemTraXoa(TaiKhoan x){
-        choPhepKhoa(x);
-    }
-    private void luu(TaiKhoan x, TaiKhoan cu){
+    private void kiemTraLuu(TaiKhoan x, TaiKhoan cu){
         if(cu==null){
             kiemTra(timTaiKhoan(x.getTenDangNhap())==null, "Trùng mã hoặc tên đăng nhập.");
         } else{
             kiemTra(x.getTenDangNhap().equals(cu.getTenDangNhap()), "Không đổi mã đã chọn.");
         }
         kiemTraTaiKhoan(x, cu);
-        if(cu==null) x.setMatKhau(btnhom.MatKhau.bam(x.getMatKhau()));
-        int i=dsTaiKhoan.indexOf(cu);
-        if(cu==null){
-            dsTaiKhoan.add(x);
-        }
-        else{
-            dsTaiKhoan.set(i, x);
-        }
-        if(cu!=null && cu==nguoiDungHienTai){
-            nguoiDungHienTai=x;
-        }
-        if(cu==null) themCSDL(x);
-        else suaCSDL(x);
+    }
+
+    private void sauKhiLuu(TaiKhoan x){
         lamMoi();
         lblSoDong.setText("Đã lưu "+x.getTenDangNhap()+"   •   "+lblSoDong.getText());
     }
@@ -182,7 +152,8 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
      */
     public QuanLyTaiKhoan(){
         initComponents();
-        GiaoDienChung.bang(tblTaiKhoan);
+        tblTaiKhoan.getTableHeader().setFont(tblTaiKhoan.getFont().deriveFont(java.awt.Font.BOLD, 13f));
+        tblTaiKhoan.getTableHeader().setPreferredSize(new java.awt.Dimension(0, 34));
         cboTrangThai.addActionListener(e -> doiTrangThai());
         lamMoi();
     }
@@ -194,7 +165,21 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
                    matkhau= new String(txtMatKhau.getPassword()),
                    trangthai=nhap((String) cboTrangThai.getSelectedItem(), "Trạng thái");
             TaiKhoan x= new TaiKhoan(tendangnhap, hoten, matkhau, trangthai);
-            luu(x, null);
+            kiemTraLuu(x, null);
+            x.setMatKhau(MatKhau.bam(x.getMatKhau()));
+
+            String sql="INSERT INTO TaiKhoan (TenDangNhap,HoTen,MatKhauHash,TrangThai) VALUES (?,?,?,?)";
+            try(Connection conn=KetNoiCSDL.ketNoi();
+                PreparedStatement prest=conn.prepareStatement(sql)){
+                prest.setString(1,x.getTenDangNhap());
+                prest.setString(2,x.getHoTen());
+                prest.setString(3,x.getMatKhau());
+                prest.setString(4,x.getTrangThai());
+                if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
+            }catch(SQLException ex){
+                TrangChu.loiGhi(ex);
+            }
+            sauKhiLuu(x);
         } catch (IllegalArgumentException ex){
             JOptionPane.showMessageDialog(this, ex.getMessage());
         }
@@ -208,7 +193,10 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
                    matkhau=cu.getMatKhau(),
                    trangthai=nhap((String) cboTrangThai.getSelectedItem(), "Trạng thái");
             TaiKhoan x= new TaiKhoan(tendangnhap, hoten, matkhau, trangthai);
-            luu(x, cu);
+            kiemTraLuu(x, cu);
+            suaCSDL(x);
+            if(dangDung(cu)) nguoiDungHienTai=x;
+            sauKhiLuu(x);
         } catch (IllegalArgumentException ex){
             JOptionPane.showMessageDialog(this, ex.getMessage());
         }
@@ -217,12 +205,18 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
     private void btnXoaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnXoaActionPerformed
         try{
             TaiKhoan x=daChon();
-            kiemTraXoa(x);
+            choPhepKhoa(x);
             if(!xacNhan(this, "Xóa "+x.getTenDangNhap()+"?")){
                 return;
             }
-            dsTaiKhoan.remove(x);
-            xoaCSDL(x);
+            String sql="DELETE FROM TaiKhoan WHERE TenDangNhap=?";
+            try(Connection conn=KetNoiCSDL.ketNoi();
+                PreparedStatement prest=conn.prepareStatement(sql)){
+                prest.setString(1,x.getTenDangNhap());
+                if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
+            }catch(SQLException ex){
+                TrangChu.loiGhi(ex);
+            }
             lamMoi();
         } catch (IllegalArgumentException ex){
             JOptionPane.showMessageDialog(this, ex.getMessage());
@@ -236,8 +230,6 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
     private void btnMoiActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnMoiActionPerformed
         lamMoi();
     }//GEN-LAST:event_btnMoiActionPerformed
-
-
 
     private void tblTaiKhoanMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_tblTaiKhoanMouseClicked
         int k=tblTaiKhoan.getSelectedRow();
@@ -423,6 +415,14 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
                 return false;
             }
         });
+        tblTaiKhoan.setAutoCreateRowSorter(true);
+        tblTaiKhoan.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_OFF);
+        tblTaiKhoan.setFillsViewportHeight(true);
+        tblTaiKhoan.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        tblTaiKhoan.getTableHeader().setReorderingAllowed(false);
+        tblTaiKhoan.getColumnModel().getColumn(0).setPreferredWidth(300);
+        tblTaiKhoan.getColumnModel().getColumn(1).setPreferredWidth(415);
+        tblTaiKhoan.getColumnModel().getColumn(2).setPreferredWidth(285);
         tblTaiKhoan.addMouseListener(new java.awt.event.MouseAdapter() {
             public void mouseClicked(java.awt.event.MouseEvent evt) {
                 tblTaiKhoanMouseClicked(evt);
@@ -466,4 +466,30 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
     private javax.swing.JTable tblTaiKhoan;
     private javax.swing.JLabel lblSoDong;
     // End of variables declaration//GEN-END:variables
+
+    public static void kiemTraTaiKhoan(TaiKhoan x, TaiKhoan cu){
+        kiemTra(x.getTenDangNhap().length()<=100,"Tên đăng nhập tối đa 100 ký tự.");
+        kiemTra(x.getHoTen().length()<=150,"Họ tên tối đa 150 ký tự.");
+        kiemTra(x.getTenDangNhap().matches("(?U)\\S+"), "Tên đăng nhập không được chứa khoảng trắng.");
+        kiemTra(!x.getHoTen().isBlank(), "Nhập họ tên.");
+        kiemTra(x.getMatKhau().length()>=6 && !x.getMatKhau().isBlank(), "Mật khẩu cần ít nhất 6 ký tự.");
+        kiemTra(cu==null ? timTaiKhoan(x.getTenDangNhap())==null : cu.getTenDangNhap().equalsIgnoreCase(x.getTenDangNhap()), "Tên đăng nhập đã tồn tại.");
+        if(cu!=null && x.getTrangThai().equals("Đã khóa")){
+            choPhepKhoa(cu);
+        }
+    }
+
+    public static void choPhepKhoa(TaiKhoan cu){
+        kiemTra(!dangDung(cu), "Đang đăng nhập bằng tài khoản này.");
+        for(TaiKhoan tk:dsTaiKhoan()){
+            if((cu==null || !tk.getTenDangNhap().equalsIgnoreCase(cu.getTenDangNhap())) && tk.getTrangThai().equals("Hoạt động")){
+                return;
+            }
+        }
+        throw new IllegalArgumentException("Phải còn một tài khoản hoạt động.");
+    }
+
+    private static boolean dangDung(TaiKhoan tk){
+        return nguoiDungHienTai!=null && tk.getTenDangNhap().equalsIgnoreCase(nguoiDungHienTai.getTenDangNhap());
+    }
 }

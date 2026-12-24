@@ -4,6 +4,7 @@
  */
 package btnhom;
 
+import xacthuc.DangNhap;
 import com.formdev.flatlaf.FlatLightLaf;
 import java.awt.Font;
 import javax.swing.SwingUtilities;
@@ -22,9 +23,9 @@ public class Main {
             System.err.println("Dùng giao diện Swing mặc định.");
         }
         UIManager.put("defaultFont", new Font("Segoe UI", Font.PLAIN, 13));
-        try{
-            TrangChu.taiDuLieu();
-        }catch(IllegalArgumentException ex){
+        try(java.sql.Connection conn=KetNoiCSDL.ketNoi()){
+            if(!conn.isValid(3)) throw new java.sql.SQLException("Không kết nối được MySQL.");
+        }catch(java.sql.SQLException ex){
             javax.swing.JOptionPane.showMessageDialog(null,ex.getMessage());
             return;
         }

@@ -4,117 +4,115 @@
  */
 package chuducanh;
 
+import java.util.Locale;
 import nguyenthanhdat.SinhVien;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.sql.ResultSet;
 import btnhom.KetNoiCSDL;
 import btnhom.TrangChu;
 import java.sql.Date;
-import btnhom.BoChonNgay;
-import btnhom.GiaoDienChung;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
-import static btnhom.DuLieuKyTucXa.*;
-import static btnhom.XuLyDuLieu.*;
+import static chuducanh.QuanLyHopDong.dsHopDong;
+import static chuducanh.QuanLyHopDong.oTai;
+import static nguyenthanhdat.QuanLySinhVien.dsSinhVien;
+import static nguyenthanhdat.QuanLySinhVien.timSinhVien;
 
 /**
  *
  * @author Administrator
  */
 public class QuanLyViPham extends javax.swing.JPanel {
-    public static void docDuLieu(Statement st) throws SQLException{
-        try(ResultSet rs=st.executeQuery("SELECT * FROM ViPham ORDER BY MaVP")){
-            dsViPham.clear();
-            while(rs.next()){
-                ViPham x= new ViPham(rs.getString("MaVP"), rs.getString("MaSV"),
-                        rs.getString("TenPhong"), rs.getDate("NgayViPham").toLocalDate(),
-                        rs.getString("NoiDung"), rs.getString("HinhThuc"));
-                dsViPham.add(x);
-                TrangChu.docMa("VP",x.getMaVP());
+    private boolean khop(Object[] dong, int cot, String tuKhoa){
+        for(int i=0;i<dong.length;i++){
+            if(cot>=0 && cot!=i){
+                continue;
+            }
+            String giaTri=dong[i].toString().toLowerCase(Locale.ROOT);
+            if(giaTri.contains(tuKhoa)){
+                return true;
+            }
+            if(giaTri.endsWith(" vnđ") && giaTri.replace(".", "").contains(tuKhoa)){
+                return true;
             }
         }
+        return false;
+    }
+    private boolean xacNhan(java.awt.Component cha, String cauHoi){
+        return JOptionPane.showConfirmDialog(cha, cauHoi, "Xác nhận",
+                JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION;
     }
 
-    private void themCSDL(ViPham x){
-        String sql="INSERT INTO ViPham (MaVP,MaSV,TenPhong,NgayViPham,NoiDung,HinhThuc) VALUES (?,?,?,?,?,?)";
-        try(Connection conn=KetNoiCSDL.ketNoi()){
-            try{
-                TrangChu.batDauGhi(conn);
-                try(PreparedStatement prest=conn.prepareStatement(sql)){
-                    prest.setString(1,x.getMaVP());
-                    prest.setString(2,x.getMaSV());
-                    prest.setString(3,x.getTenPhong());
-                    prest.setDate(4,Date.valueOf(x.getNgayViPham()));
-                    prest.setString(5,x.getNoiDung());
-                    prest.setString(6,x.getHinhThuc());
-                    if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
-                }
-                TrangChu.luuGiaoDich(conn,"VP");
-            }catch(SQLException ex){
-                conn.rollback();
-                throw ex;
-            }
-        }catch(SQLException ex){
-            TrangChu.loiGhi(ex);
+    private static void kiemTra(boolean dung, String loi){
+        if(!dung){
+            throw new IllegalArgumentException(loi);
         }
     }
-
-    private void suaCSDL(ViPham x){
-        String sql="UPDATE ViPham SET MaSV=?,TenPhong=?,NgayViPham=?,NoiDung=?,HinhThuc=? WHERE MaVP=?";
-        try(Connection conn=KetNoiCSDL.ketNoi()){
-            try{
-                TrangChu.batDauGhi(conn);
-                try(PreparedStatement prest=conn.prepareStatement(sql)){
-                    prest.setString(1,x.getMaSV());
-                    prest.setString(2,x.getTenPhong());
-                    prest.setDate(3,Date.valueOf(x.getNgayViPham()));
-                    prest.setString(4,x.getNoiDung());
-                    prest.setString(5,x.getHinhThuc());
-                    prest.setString(6,x.getMaVP());
-                    if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
-                }
-                TrangChu.luuGiaoDich(conn,null);
-            }catch(SQLException ex){
-                conn.rollback();
-                throw ex;
-            }
-        }catch(SQLException ex){
-            TrangChu.loiGhi(ex);
-        }
+    private static boolean trungTen(String a,String b){
+        return a.trim().replaceAll("\\s+"," ").equalsIgnoreCase(b.trim().replaceAll("\\s+"," "));
+    }
+    private static String nhap(String s, String ten){
+        kiemTra(s!=null && !s.isBlank(), "Vui lòng nhập "+ten);
+        return s.trim();
+    }
+    private static String maSinhVien(javax.swing.JComboBox<String> cbo){
+        String ma=nhap((String)cbo.getEditor().getItem(),"Mã sinh viên");
+        SinhVien sv=timSinhVien(ma);
+        kiemTra(sv!=null,"Mã sinh viên không tồn tại.");
+        return sv.getMaSV();
     }
 
-    private void xoaCSDL(ViPham x){
-        String sql="DELETE FROM ViPham WHERE MaVP=?";
-        try(Connection conn=KetNoiCSDL.ketNoi()){
-            try{
-                TrangChu.batDauGhi(conn);
-                try(PreparedStatement prest=conn.prepareStatement(sql)){
-                    prest.setString(1,x.getMaVP());
-                    if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
-                }
-                TrangChu.luuGiaoDich(conn,null);
-            }catch(SQLException ex){
-                conn.rollback();
-                throw ex;
-            }
-        }catch(SQLException ex){
-            TrangChu.loiGhi(ex);
-        }
+    private static ViPham docViPham(ResultSet rs) throws SQLException{
+        ViPham x= new ViPham(rs.getString("MaVP"), rs.getString("MaSV"),
+                rs.getString("TenPhong"), rs.getDate("NgayViPham").toLocalDate(),
+                rs.getString("NoiDung"), rs.getString("HinhThuc"));
+        return x;
     }
 
+    public static java.util.List<ViPham> dsViPham(){
+        return KetNoiCSDL.truyVan("SELECT * FROM ViPham ORDER BY MaVP", QuanLyViPham::docViPham);
+    }
 
-    private final BoChonNgay boNgayViPham;
+    public static ViPham timViPham(String ma){
+        return KetNoiCSDL.timMot("SELECT * FROM ViPham WHERE MaVP=?", QuanLyViPham::docViPham, ma);
+    }
+
+    private LocalDate layNgay(){
+        if(cboNgayViPham.getSelectedIndex()<0){
+            throw new IllegalArgumentException("Hãy chọn ngày.");
+        }
+        if(cboThangViPham.getSelectedIndex()<0 || cboNamViPham.getSelectedIndex()<0){
+            throw new IllegalArgumentException("Hãy chọn tháng và năm.");
+        }
+        int thang=Integer.parseInt(cboThangViPham.getSelectedItem()+""),
+            nam=Integer.parseInt(cboNamViPham.getSelectedItem()+"");
+        int ngay=Integer.parseInt(cboNgayViPham.getSelectedItem()+"");
+        if(!YearMonth.of(nam,thang).isValidDay(ngay)){
+            throw new IllegalArgumentException("Ngày "+ngay+" không hợp lệ trong tháng "+thang+"/"+nam+".");
+        }
+        return LocalDate.of(nam,thang,ngay);
+    }
+    private void hienThiNgay(LocalDate x){
+        String nam=x.getYear()+"";
+        cboNamViPham.setSelectedItem(nam);
+        if(!nam.equals(cboNamViPham.getSelectedItem())){
+            cboNamViPham.addItem(nam);
+            cboNamViPham.setSelectedItem(nam);
+        }
+        cboThangViPham.setSelectedIndex(x.getMonthValue()-1);
+        cboNgayViPham.setSelectedIndex(x.getDayOfMonth()-1);
+    }
 
     private void thongTin(){
         txtThongTin.setText("");
         try{
             String ma=maSinhVien(cboMaSV);
-            txtThongTin.setText(timSinhVien(ma).getHoTen()+" • "+phongNgay(ma, boNgayViPham.getNgay()));
+            txtThongTin.setText(timSinhVien(ma).getHoTen()+" • "+phongNgay(ma, layNgay()));
         }catch(IllegalArgumentException ex){
             // Các ô ngày có thể tạm trống khi đổi tháng.
         }
@@ -126,7 +124,7 @@ public class QuanLyViPham extends javax.swing.JPanel {
         }
         txtNoiDung.setText("");
         txtHinhThuc.setText("");
-        boNgayViPham.setNgay(LocalDate.now());
+        hienThiNgay(LocalDate.now());
         txtTim.setText("");
         hienThi();
     }
@@ -138,47 +136,43 @@ public class QuanLyViPham extends javax.swing.JPanel {
         model.setRowCount(0);
         String tuKhoa=txtTim.getText().trim().toLowerCase(java.util.Locale.ROOT);
         int cot=cboTieuChi.getSelectedIndex()-1;
-        for(ViPham x:dsViPham){
+        java.util.Map<String,String> hoTen=new java.util.HashMap<>();
+        for(SinhVien sv:dsSinhVien()) hoTen.put(sv.getMaSV(),sv.getHoTen());
+        for(ViPham x:dsViPham()){
             Object[] dong= {
-                x.getMaVP(), x.getMaSV(), timSinhVien(x.getMaSV()).getHoTen(), x.getTenPhong(), x.getNgayViPham(), x.getNoiDung(), x.getHinhThuc()
+                x.getMaVP(), x.getMaSV(), hoTen.get(x.getMaSV()), x.getTenPhong(), x.getNgayViPham(), x.getNoiDung(), x.getHinhThuc()
             };
             if(khop(dong, cot, tuKhoa)){
                 model.addRow(dong);
             }
         }
         lblSoDong.setText("Số dòng: "+model.getRowCount());
-        GiaoDienChung.canCot(tblViPham);
     }
     private ViPham daChon(){
         int dong=tblViPham.getSelectedRow();
         kiemTra(dong>=0, "Hãy chọn một dòng trong bảng.");
-        return timViPham(tblViPham.getValueAt(dong, 0).toString());
+        ViPham banGhi=timViPham(tblViPham.getValueAt(dong, 0).toString());
+        kiemTra(banGhi!=null, "Bản ghi không còn tồn tại. Hãy làm mới danh sách.");
+        return banGhi;
     }
-    private void luu(ViPham x, ViPham cu){
+    private void kiemTraLuu(ViPham x, ViPham cu){
         if(cu==null){
             kiemTra(timViPham(x.getMaVP())==null, "Mã đã tồn tại.");
         } else{
             kiemTra(x.getMaVP().equals(cu.getMaVP()), "Không đổi mã đã chọn.");
         }
         kiemTra(!x.getNgayViPham().isAfter(LocalDate.now()), "Ngày vi phạm không được ở tương lai.");
-        kiemTra(x.getHinhThuc().length()<=255,"Hình thức xử lý tối đa 255 ký tự.");
-        for(ViPham vp:dsViPham){
-            if(vp!=cu && vp.getMaSV().equals(x.getMaSV()) && vp.getNgayViPham().equals(x.getNgayViPham())){
+        for(ViPham vp:dsViPham()){
+            if((cu==null || !vp.getMaVP().equalsIgnoreCase(cu.getMaVP())) && vp.getMaSV().equals(x.getMaSV()) && vp.getNgayViPham().equals(x.getNgayViPham())){
                 kiemTra(!trungTen(vp.getNoiDung(),x.getNoiDung()),"Đã ghi vi phạm này trong ngày cho sinh viên.");
             }
-        }
-        int i=dsViPham.indexOf(cu);
-        if(cu==null){
-            dsViPham.add(x);
-        }
-        else{
-            dsViPham.set(i, x);
         }
         if(cu!=null && cu.getMaSV().equals(x.getMaSV()) && cu.getNgayViPham().equals(x.getNgayViPham())){
             x.setTenPhong(cu.getTenPhong());
         }
-        if(cu==null) themCSDL(x);
-        else suaCSDL(x);
+    }
+
+    private void sauKhiLuu(ViPham x){
         lamMoi();
         lblSoDong.setText("Đã lưu "+x.getMaVP()+"   •   "+lblSoDong.getText());
     }
@@ -188,11 +182,11 @@ public class QuanLyViPham extends javax.swing.JPanel {
      */
     public QuanLyViPham(){
         initComponents();
-        boNgayViPham= new BoChonNgay(cboNgayViPham, cboThangViPham, cboNamViPham);
-        for(SinhVien item:dsSinhVien){
+        for(SinhVien item:dsSinhVien()){
             cboMaSV.addItem(item.getMaSV());
         }
-        GiaoDienChung.bang(tblViPham);
+        tblViPham.getTableHeader().setFont(tblViPham.getFont().deriveFont(java.awt.Font.BOLD, 13f));
+        tblViPham.getTableHeader().setPreferredSize(new java.awt.Dimension(0, 34));
         cboMaSV.addActionListener(e -> thongTin());
         JTextField oMa=(JTextField)cboMaSV.getEditor().getEditorComponent();
         oMa.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){
@@ -212,9 +206,33 @@ public class QuanLyViPham extends javax.swing.JPanel {
                    masv=maSinhVien(cboMaSV),
                    noidung=nhap(txtNoiDung.getText().trim(), "Nội dung"),
                    hinhthuc=nhap(txtHinhThuc.getText().trim(), "Hình thức xử lý");
-            LocalDate ngayvipham=boNgayViPham.getNgay();
+            LocalDate ngayvipham=layNgay();
             ViPham x= new ViPham(mavp, masv, phongNgay(masv, ngayvipham), ngayvipham, noidung, hinhthuc);
-            luu(x, null);
+            kiemTraLuu(x, null);
+
+            String sql="INSERT INTO ViPham (MaVP,MaSV,TenPhong,NgayViPham,NoiDung,HinhThuc) VALUES (?,?,?,?,?,?)";
+            try(Connection conn=KetNoiCSDL.ketNoi()){
+                conn.setAutoCommit(false);
+                try{
+                    try(PreparedStatement prest=conn.prepareStatement(sql)){
+                        prest.setString(1,x.getMaVP());
+                        prest.setString(2,x.getMaSV());
+                        prest.setString(3,x.getTenPhong());
+                        prest.setDate(4,Date.valueOf(x.getNgayViPham()));
+                        prest.setString(5,x.getNoiDung());
+                        prest.setString(6,x.getHinhThuc());
+                        if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
+                    }
+                    TrangChu.capNhatSoThuTu(conn,"VP");
+                    conn.commit();
+                }catch(SQLException | RuntimeException ex){
+                    conn.rollback();
+                    throw ex;
+                }
+            }catch(SQLException ex){
+                TrangChu.loiGhi(ex);
+            }
+            sauKhiLuu(x);
         } catch (IllegalArgumentException ex){
             JOptionPane.showMessageDialog(this, ex.getMessage());
         }
@@ -227,9 +245,24 @@ public class QuanLyViPham extends javax.swing.JPanel {
                    masv=maSinhVien(cboMaSV),
                    noidung=nhap(txtNoiDung.getText().trim(), "Nội dung"),
                    hinhthuc=nhap(txtHinhThuc.getText().trim(), "Hình thức xử lý");
-            LocalDate ngayvipham=boNgayViPham.getNgay();
+            LocalDate ngayvipham=layNgay();
             ViPham x= new ViPham(mavp, masv, phongNgay(masv, ngayvipham), ngayvipham, noidung, hinhthuc);
-            luu(x, cu);
+            kiemTraLuu(x, cu);
+
+            String sql="UPDATE ViPham SET MaSV=?,TenPhong=?,NgayViPham=?,NoiDung=?,HinhThuc=? WHERE MaVP=?";
+            try(Connection conn=KetNoiCSDL.ketNoi();
+                PreparedStatement prest=conn.prepareStatement(sql)){
+                prest.setString(1,x.getMaSV());
+                prest.setString(2,x.getTenPhong());
+                prest.setDate(3,Date.valueOf(x.getNgayViPham()));
+                prest.setString(4,x.getNoiDung());
+                prest.setString(5,x.getHinhThuc());
+                prest.setString(6,x.getMaVP());
+                if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
+            }catch(SQLException ex){
+                TrangChu.loiGhi(ex);
+            }
+            sauKhiLuu(x);
         } catch (IllegalArgumentException ex){
             JOptionPane.showMessageDialog(this, ex.getMessage());
         }
@@ -241,8 +274,14 @@ public class QuanLyViPham extends javax.swing.JPanel {
             if(!xacNhan(this, "Xóa "+x.getMaVP()+"?")){
                 return;
             }
-            dsViPham.remove(x);
-            xoaCSDL(x);
+            String sql="DELETE FROM ViPham WHERE MaVP=?";
+            try(Connection conn=KetNoiCSDL.ketNoi();
+                PreparedStatement prest=conn.prepareStatement(sql)){
+                prest.setString(1,x.getMaVP());
+                if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
+            }catch(SQLException ex){
+                TrangChu.loiGhi(ex);
+            }
             lamMoi();
         } catch (IllegalArgumentException ex){
             JOptionPane.showMessageDialog(this, ex.getMessage());
@@ -268,7 +307,7 @@ public class QuanLyViPham extends javax.swing.JPanel {
         cboMaSV.setSelectedItem(x.getMaSV());
         txtNoiDung.setText(x.getNoiDung());
         txtHinhThuc.setText(x.getHinhThuc());
-        boNgayViPham.setNgay(x.getNgayViPham());
+        hienThiNgay(x.getNgayViPham());
         txtThongTin.setText(timSinhVien(x.getMaSV()).getHoTen()+" • "+x.getTenPhong());
     }//GEN-LAST:event_tblViPhamMouseClicked
 
@@ -358,11 +397,11 @@ public class QuanLyViPham extends javax.swing.JPanel {
         pnlChonNgayViPham.setBackground(java.awt.Color.WHITE);
         pnlChonNgayViPham.setPreferredSize(new java.awt.Dimension(224, 35));
         pnlChonNgayViPham.setLayout(new java.awt.GridLayout(1, 3, 4, 0));
-        cboNgayViPham.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] {"Ngày"}));
+        cboNgayViPham.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] {"01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31"}));
         pnlChonNgayViPham.add(cboNgayViPham);
-        cboThangViPham.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] {"Tháng"}));
+        cboThangViPham.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] {"01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"}));
         pnlChonNgayViPham.add(cboThangViPham);
-        cboNamViPham.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] {"Năm"}));
+        cboNamViPham.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] {"2126", "2125", "2124", "2123", "2122", "2121", "2120", "2119", "2118", "2117", "2116", "2115", "2114", "2113", "2112", "2111", "2110", "2109", "2108", "2107", "2106", "2105", "2104", "2103", "2102", "2101", "2100", "2099", "2098", "2097", "2096", "2095", "2094", "2093", "2092", "2091", "2090", "2089", "2088", "2087", "2086", "2085", "2084", "2083", "2082", "2081", "2080", "2079", "2078", "2077", "2076", "2075", "2074", "2073", "2072", "2071", "2070", "2069", "2068", "2067", "2066", "2065", "2064", "2063", "2062", "2061", "2060", "2059", "2058", "2057", "2056", "2055", "2054", "2053", "2052", "2051", "2050", "2049", "2048", "2047", "2046", "2045", "2044", "2043", "2042", "2041", "2040", "2039", "2038", "2037", "2036", "2035", "2034", "2033", "2032", "2031", "2030", "2029", "2028", "2027", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016", "2015", "2014", "2013", "2012", "2011", "2010", "2009", "2008", "2007", "2006", "2005", "2004", "2003", "2002", "2001", "2000", "1999", "1998", "1997", "1996", "1995", "1994", "1993", "1992", "1991", "1990", "1989", "1988", "1987", "1986", "1985", "1984", "1983", "1982", "1981", "1980", "1979", "1978", "1977", "1976", "1975", "1974", "1973", "1972", "1971", "1970", "1969", "1968", "1967", "1966", "1965", "1964", "1963", "1962", "1961", "1960", "1959", "1958", "1957", "1956", "1955", "1954", "1953", "1952", "1951", "1950", "1949", "1948", "1947", "1946", "1945", "1944", "1943", "1942", "1941", "1940", "1939", "1938", "1937", "1936", "1935", "1934", "1933", "1932", "1931", "1930", "1929", "1928", "1927", "1926", "1925", "1924", "1923", "1922", "1921", "1920", "1919", "1918", "1917", "1916", "1915", "1914", "1913", "1912", "1911", "1910", "1909", "1908", "1907", "1906", "1905", "1904", "1903", "1902", "1901", "1900"}));
         pnlChonNgayViPham.add(cboNamViPham);
         pnlNgayViPham.add(pnlChonNgayViPham, java.awt.BorderLayout.CENTER);
         pnlNhapLieu.add(pnlNgayViPham);
@@ -477,6 +516,18 @@ public class QuanLyViPham extends javax.swing.JPanel {
                 return false;
             }
         });
+        tblViPham.setAutoCreateRowSorter(true);
+        tblViPham.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_OFF);
+        tblViPham.setFillsViewportHeight(true);
+        tblViPham.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        tblViPham.getTableHeader().setReorderingAllowed(false);
+        tblViPham.getColumnModel().getColumn(0).setPreferredWidth(137);
+        tblViPham.getColumnModel().getColumn(1).setPreferredWidth(96);
+        tblViPham.getColumnModel().getColumn(2).setPreferredWidth(194);
+        tblViPham.getColumnModel().getColumn(3).setPreferredWidth(120);
+        tblViPham.getColumnModel().getColumn(4).setPreferredWidth(145);
+        tblViPham.getColumnModel().getColumn(5).setPreferredWidth(260);
+        tblViPham.getColumnModel().getColumn(6).setPreferredWidth(190);
         tblViPham.addMouseListener(new java.awt.event.MouseAdapter() {
             public void mouseClicked(java.awt.event.MouseEvent evt) {
                 tblViPhamMouseClicked(evt);
@@ -529,4 +580,12 @@ public class QuanLyViPham extends javax.swing.JPanel {
     private javax.swing.JTable tblViPham;
     private javax.swing.JLabel lblSoDong;
     // End of variables declaration//GEN-END:variables
+
+    public static String phongNgay(String ma, LocalDate ngay){
+        for(HopDong h:dsHopDong()){
+            if(h.getMaSV().equals(ma) && oTai(h,ngay)) return h.getMaPhong();
+        }
+        return "Chưa có phòng";
+    }
+
 }

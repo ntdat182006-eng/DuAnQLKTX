@@ -4,117 +4,97 @@
  */
 package vuvietdung;
 
+import java.util.Locale;
 import nguyenthanhdat.Phong;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.sql.ResultSet;
 import btnhom.KetNoiCSDL;
 import btnhom.TrangChu;
-import btnhom.GiaoDienChung;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
-import static btnhom.DuLieuKyTucXa.*;
-import static btnhom.XuLyDuLieu.*;
+import static nguyenthanhdat.QuanLyPhong.dsPhong;
+import static vuvietdung.QuanLyYeuCauSuaChua.dsSuaChua;
 
 /**
  *
  * @author Administrator
  */
 public class QuanLyThietBi extends javax.swing.JPanel {
-    public static void docDuLieu(Statement st) throws SQLException{
-        try(ResultSet rs=st.executeQuery("SELECT * FROM ThietBi ORDER BY MaTB")){
-            dsThietBi.clear();
-            while(rs.next()){
-                ThietBi x= new ThietBi(rs.getString("MaTB"), rs.getString("TenTB"),
-                        rs.getString("MaPhong"), rs.getInt("SoLuong"),
-                        rs.getString("TinhTrang"));
-                dsThietBi.add(x);
-                TrangChu.docMa("TB",x.getMaTB());
+    private boolean khop(Object[] dong, int cot, String tuKhoa){
+        for(int i=0;i<dong.length;i++){
+            if(cot>=0 && cot!=i){
+                continue;
+            }
+            String giaTri=dong[i].toString().toLowerCase(Locale.ROOT);
+            if(giaTri.contains(tuKhoa)){
+                return true;
+            }
+            if(giaTri.endsWith(" vnđ") && giaTri.replace(".", "").contains(tuKhoa)){
+                return true;
             }
         }
+        return false;
+    }
+    private boolean xacNhan(java.awt.Component cha, String cauHoi){
+        return JOptionPane.showConfirmDialog(cha, cauHoi, "Xác nhận",
+                JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION;
     }
 
-    private void themCSDL(ThietBi x){
-        String sql="INSERT INTO ThietBi (MaTB,TenTB,MaPhong,SoLuong,TinhTrang) VALUES (?,?,?,?,?)";
-        try(Connection conn=KetNoiCSDL.ketNoi()){
-            try{
-                TrangChu.batDauGhi(conn);
-                try(PreparedStatement prest=conn.prepareStatement(sql)){
-                    prest.setString(1,x.getMaTB());
-                    prest.setString(2,x.getTenTB());
-                    prest.setString(3,x.getMaPhong());
-                    prest.setInt(4,x.getSoLuong());
-                    prest.setString(5,x.getTinhTrang());
-                    if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
-                }
-                TrangChu.luuGiaoDich(conn,"TB");
-            }catch(SQLException ex){
-                conn.rollback();
-                throw ex;
-            }
-        }catch(SQLException ex){
-            TrangChu.loiGhi(ex);
+    private static void kiemTra(boolean dung, String loi){
+        if(!dung){
+            throw new IllegalArgumentException(loi);
         }
     }
-
-    private void suaCSDL(ThietBi x){
-        String sql="UPDATE ThietBi SET TenTB=?,MaPhong=?,SoLuong=?,TinhTrang=? WHERE MaTB=?";
-        try(Connection conn=KetNoiCSDL.ketNoi()){
-            try{
-                TrangChu.batDauGhi(conn);
-                try(PreparedStatement prest=conn.prepareStatement(sql)){
-                    prest.setString(1,x.getTenTB());
-                    prest.setString(2,x.getMaPhong());
-                    prest.setInt(3,x.getSoLuong());
-                    prest.setString(4,x.getTinhTrang());
-                    prest.setString(5,x.getMaTB());
-                    if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
-                }
-                TrangChu.luuGiaoDich(conn,null);
-            }catch(SQLException ex){
-                conn.rollback();
-                throw ex;
-            }
-        }catch(SQLException ex){
-            TrangChu.loiGhi(ex);
+    private static boolean trungTen(String a,String b){
+        return a.trim().replaceAll("\\s+"," ").equalsIgnoreCase(b.trim().replaceAll("\\s+"," "));
+    }
+    private static String nhap(String s, String ten){
+        kiemTra(s!=null && !s.isBlank(), "Vui lòng nhập "+ten);
+        return s.trim();
+    }
+    private static long so(String s, String ten){
+        try{
+            long n=Long.parseLong(s);
+            kiemTra(n>=0, ten+" không được âm.");
+            return n;
+        } catch (NumberFormatException e){
+            throw new IllegalArgumentException(ten+" cần là số nguyên hợp lệ.");
         }
     }
-
-    private void xoaCSDL(ThietBi x){
-        String sql="DELETE FROM ThietBi WHERE MaTB=?";
-        try(Connection conn=KetNoiCSDL.ketNoi()){
-            try{
-                TrangChu.batDauGhi(conn);
-                try(PreparedStatement prest=conn.prepareStatement(sql)){
-                    prest.setString(1,x.getMaTB());
-                    if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
-                }
-                TrangChu.luuGiaoDich(conn,null);
-            }catch(SQLException ex){
-                conn.rollback();
-                throw ex;
-            }
-        }catch(SQLException ex){
-            TrangChu.loiGhi(ex);
-        }
+    private static int soDuong(String s, String ten){
+        long n=so(s, ten);
+        kiemTra(n>0 && n<=Integer.MAX_VALUE, ten+" phải là số nguyên dương trong phạm vi int.");
+        return (int) n;
     }
 
-    public static void dongBoThietBi(Connection conn) throws SQLException{
-        try(PreparedStatement p=conn.prepareStatement("UPDATE ThietBi SET TinhTrang=? WHERE MaTB=? AND TinhTrang<>?")){
-            for(ThietBi tb:dsThietBi){
-                p.setString(1,tb.getTinhTrang());
-                p.setString(2,tb.getMaTB());
-                p.setString(3,tb.getTinhTrang());
-                p.addBatch();
-            }
-            p.executeBatch();
-        }
+    private static ThietBi docThietBi(ResultSet rs) throws SQLException{
+        ThietBi x= new ThietBi(rs.getString("MaTB"), rs.getString("TenTB"),
+                rs.getString("MaPhong"), rs.getInt("SoLuong"),
+                rs.getString("TinhTrang"));
+        return x;
     }
 
+    public static java.util.List<ThietBi> dsThietBi(){
+        return KetNoiCSDL.truyVan("SELECT * FROM ThietBi ORDER BY MaTB", QuanLyThietBi::docThietBi);
+    }
 
+    public static ThietBi timThietBi(String ma){
+        return KetNoiCSDL.timMot("SELECT * FROM ThietBi WHERE MaTB=?", QuanLyThietBi::docThietBi, ma);
+    }
+
+    public static void dongBoThietBi(Connection conn,String ma) throws SQLException{
+        String sql="UPDATE ThietBi SET TinhTrang=CASE "
+                +"WHEN EXISTS(SELECT 1 FROM YeuCauSuaChua WHERE MaTB=? AND TrangThai='Đang sửa') THEN 'Đang sửa' "
+                +"WHEN EXISTS(SELECT 1 FROM YeuCauSuaChua WHERE MaTB=? AND TrangThai='Chờ xử lý') THEN 'Hỏng' "
+                +"ELSE 'Tốt' END WHERE MaTB=?";
+        try(PreparedStatement p=conn.prepareStatement(sql)){
+            for(int i=1;i<=3;i++) p.setString(i,ma);
+            p.executeUpdate();
+        }
+    }
 
     private void lamMoi(){
         txtMaTB.setText(TrangChu.maMoi("TB"));
@@ -135,26 +115,22 @@ public class QuanLyThietBi extends javax.swing.JPanel {
         model.setRowCount(0);
         String tuKhoa=txtTim.getText().trim().toLowerCase(java.util.Locale.ROOT);
         int cot=cboTieuChi.getSelectedIndex()-1;
-        for(ThietBi x:dsThietBi){
+        for(ThietBi x:dsThietBi()){
             Object[] dong= { x.getMaTB(), x.getTenTB(), x.getMaPhong(), x.getSoLuong(), x.getTinhTrang() };
             if(khop(dong, cot, tuKhoa)){
                 model.addRow(dong);
             }
         }
         lblSoDong.setText("Số dòng: "+model.getRowCount());
-        GiaoDienChung.canCot(tblThietBi);
     }
     private ThietBi daChon(){
         int dong=tblThietBi.getSelectedRow();
         kiemTra(dong>=0, "Hãy chọn một dòng trong bảng.");
-        return timThietBi(tblThietBi.getValueAt(dong, 0).toString());
+        ThietBi banGhi=timThietBi(tblThietBi.getValueAt(dong, 0).toString());
+        kiemTra(banGhi!=null, "Bản ghi không còn tồn tại. Hãy làm mới danh sách.");
+        return banGhi;
     }
-    private void kiemTraXoa(ThietBi x){
-        for(YeuCauSuaChua item:dsSuaChua){
-            kiemTra(!item.getMaTB().equals(x.getMaTB()), "Còn dữ liệu liên quan: Mã thiết bị "+x.getMaTB());
-        }
-    }
-    private void luu(ThietBi x, ThietBi cu){
+    private void kiemTraLuu(ThietBi x, ThietBi cu){
         if(cu==null){
             kiemTra(timThietBi(x.getMaTB())==null, "Mã đã tồn tại.");
         } else{
@@ -162,21 +138,14 @@ public class QuanLyThietBi extends javax.swing.JPanel {
         }
         String tinhtrang=tinhTrangTB(x.getMaTB());
         kiemTra(tinhtrang.equals("Tốt") || tinhtrang.equals(x.getTinhTrang()), "Thiết bị còn sự cố: "+tinhtrang);
-        kiemTra(x.getTenTB().length()<=150,"Tên thiết bị tối đa 150 ký tự.");
-        for(ThietBi tb:dsThietBi){
-            if(tb!=cu && tb.getMaPhong().equals(x.getMaPhong()) && tb.getTinhTrang().equals(x.getTinhTrang())){
+        for(ThietBi tb:dsThietBi()){
+            if((cu==null || !tb.getMaTB().equalsIgnoreCase(cu.getMaTB())) && tb.getMaPhong().equals(x.getMaPhong()) && tb.getTinhTrang().equals(x.getTinhTrang())){
                 kiemTra(!trungTen(tb.getTenTB(),x.getTenTB()),"Đã có thiết bị cùng tên và tình trạng trong phòng. Hãy sửa số lượng.");
             }
         }
-        int i=dsThietBi.indexOf(cu);
-        if(cu==null){
-            dsThietBi.add(x);
-        }
-        else{
-            dsThietBi.set(i, x);
-        }
-        if(cu==null) themCSDL(x);
-        else suaCSDL(x);
+    }
+
+    private void sauKhiLuu(ThietBi x){
         lamMoi();
         lblSoDong.setText("Đã lưu "+x.getMaTB()+"   •   "+lblSoDong.getText());
     }
@@ -186,10 +155,11 @@ public class QuanLyThietBi extends javax.swing.JPanel {
      */
     public QuanLyThietBi(){
         initComponents();
-        for(Phong item:dsPhong){
+        for(Phong item:dsPhong()){
             cboMaPhong.addItem(item.getMaPhong());
         }
-        GiaoDienChung.bang(tblThietBi);
+        tblThietBi.getTableHeader().setFont(tblThietBi.getFont().deriveFont(java.awt.Font.BOLD, 13f));
+        tblThietBi.getTableHeader().setPreferredSize(new java.awt.Dimension(0, 34));
         lamMoi();
     }
 
@@ -201,7 +171,30 @@ public class QuanLyThietBi extends javax.swing.JPanel {
             int soluong=soDuong(txtSoLuong.getText().trim(), "Số lượng");
             String tinhtrang=nhap((String) cboTinhTrang.getSelectedItem(), "Tình trạng");
             ThietBi x= new ThietBi(matb, tentb, maphong, soluong, tinhtrang);
-            luu(x, null);
+            kiemTraLuu(x, null);
+
+            String sql="INSERT INTO ThietBi (MaTB,TenTB,MaPhong,SoLuong,TinhTrang) VALUES (?,?,?,?,?)";
+            try(Connection conn=KetNoiCSDL.ketNoi()){
+                conn.setAutoCommit(false);
+                try{
+                    try(PreparedStatement prest=conn.prepareStatement(sql)){
+                        prest.setString(1,x.getMaTB());
+                        prest.setString(2,x.getTenTB());
+                        prest.setString(3,x.getMaPhong());
+                        prest.setInt(4,x.getSoLuong());
+                        prest.setString(5,x.getTinhTrang());
+                        if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
+                    }
+                    TrangChu.capNhatSoThuTu(conn,"TB");
+                    conn.commit();
+                }catch(SQLException | RuntimeException ex){
+                    conn.rollback();
+                    throw ex;
+                }
+            }catch(SQLException ex){
+                TrangChu.loiGhi(ex);
+            }
+            sauKhiLuu(x);
         } catch (IllegalArgumentException ex){
             JOptionPane.showMessageDialog(this, ex.getMessage());
         }
@@ -216,7 +209,21 @@ public class QuanLyThietBi extends javax.swing.JPanel {
             int soluong=soDuong(txtSoLuong.getText().trim(), "Số lượng");
             String tinhtrang=nhap((String) cboTinhTrang.getSelectedItem(), "Tình trạng");
             ThietBi x= new ThietBi(matb, tentb, maphong, soluong, tinhtrang);
-            luu(x, cu);
+            kiemTraLuu(x, cu);
+
+            String sql="UPDATE ThietBi SET TenTB=?,MaPhong=?,SoLuong=?,TinhTrang=? WHERE MaTB=?";
+            try(Connection conn=KetNoiCSDL.ketNoi();
+                PreparedStatement prest=conn.prepareStatement(sql)){
+                prest.setString(1,x.getTenTB());
+                prest.setString(2,x.getMaPhong());
+                prest.setInt(3,x.getSoLuong());
+                prest.setString(4,x.getTinhTrang());
+                prest.setString(5,x.getMaTB());
+                if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
+            }catch(SQLException ex){
+                TrangChu.loiGhi(ex);
+            }
+            sauKhiLuu(x);
         } catch (IllegalArgumentException ex){
             JOptionPane.showMessageDialog(this, ex.getMessage());
         }
@@ -225,12 +232,20 @@ public class QuanLyThietBi extends javax.swing.JPanel {
     private void btnXoaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnXoaActionPerformed
         try{
             ThietBi x=daChon();
-            kiemTraXoa(x);
+            for(YeuCauSuaChua item:dsSuaChua()){
+                kiemTra(!item.getMaTB().equals(x.getMaTB()), "Còn dữ liệu liên quan: Mã thiết bị "+x.getMaTB());
+            }
             if(!xacNhan(this, "Xóa "+x.getMaTB()+"?")){
                 return;
             }
-            dsThietBi.remove(x);
-            xoaCSDL(x);
+            String sql="DELETE FROM ThietBi WHERE MaTB=?";
+            try(Connection conn=KetNoiCSDL.ketNoi();
+                PreparedStatement prest=conn.prepareStatement(sql)){
+                prest.setString(1,x.getMaTB());
+                if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
+            }catch(SQLException ex){
+                TrangChu.loiGhi(ex);
+            }
             lamMoi();
         } catch (IllegalArgumentException ex){
             JOptionPane.showMessageDialog(this, ex.getMessage());
@@ -255,7 +270,6 @@ public class QuanLyThietBi extends javax.swing.JPanel {
         cboMaPhong.setSelectedItem(tblThietBi.getValueAt(k, 2));
         txtSoLuong.setText(tblThietBi.getValueAt(k, 3)+"");
         cboTinhTrang.setSelectedItem(tblThietBi.getValueAt(k, 4));
-        txtMaTB.setEditable(false);
     }//GEN-LAST:event_tblThietBiMouseClicked
 
     /**
@@ -440,6 +454,16 @@ public class QuanLyThietBi extends javax.swing.JPanel {
                 return false;
             }
         });
+        tblThietBi.setAutoCreateRowSorter(true);
+        tblThietBi.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_OFF);
+        tblThietBi.setFillsViewportHeight(true);
+        tblThietBi.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        tblThietBi.getTableHeader().setReorderingAllowed(false);
+        tblThietBi.getColumnModel().getColumn(0).setPreferredWidth(150);
+        tblThietBi.getColumnModel().getColumn(1).setPreferredWidth(300);
+        tblThietBi.getColumnModel().getColumn(2).setPreferredWidth(154);
+        tblThietBi.getColumnModel().getColumn(3).setPreferredWidth(136);
+        tblThietBi.getColumnModel().getColumn(4).setPreferredWidth(260);
         tblThietBi.addMouseListener(new java.awt.event.MouseAdapter() {
             public void mouseClicked(java.awt.event.MouseEvent evt) {
                 tblThietBiMouseClicked(evt);
@@ -486,4 +510,21 @@ public class QuanLyThietBi extends javax.swing.JPanel {
     private javax.swing.JTable tblThietBi;
     private javax.swing.JLabel lblSoDong;
     // End of variables declaration//GEN-END:variables
+
+    public static String tinhTrangTB(String ma){
+        String tt="Tốt";
+        for(YeuCauSuaChua yc:dsSuaChua()){
+            if(!yc.getMaTB().equals(ma)){
+                continue;
+            }
+            if(yc.getTrangThai().equals("Đang sửa")){
+                return "Đang sửa";
+            }
+            if(yc.getTrangThai().equals("Chờ xử lý")){
+                tt="Hỏng";
+            }
+        }
+        return tt;
+    }
+
 }

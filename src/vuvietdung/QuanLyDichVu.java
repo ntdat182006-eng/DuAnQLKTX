@@ -4,100 +4,81 @@
  */
 package vuvietdung;
 
+import java.util.Locale;
+import javax.swing.table.DefaultTableCellRenderer;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.sql.ResultSet;
 import btnhom.KetNoiCSDL;
 import btnhom.TrangChu;
-import btnhom.GiaoDienChung;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
-import static btnhom.DuLieuKyTucXa.*;
-import static btnhom.XuLyDuLieu.*;
+import static vuvietdung.QuanLyDangKyDichVu.dsDangKyDV;
 
 /**
  *
  * @author Administrator
  */
 public class QuanLyDichVu extends javax.swing.JPanel {
-    public static void docDuLieu(Statement st) throws SQLException{
-        try(ResultSet rs=st.executeQuery("SELECT * FROM DichVu ORDER BY MaDV")){
-            dsDichVu.clear();
-            while(rs.next()){
-                DichVu x= new DichVu(rs.getString("MaDV"), rs.getString("TenDV"),
-                        rs.getLong("DonGia"), rs.getString("TrangThai"));
-                dsDichVu.add(x);
-                TrangChu.docMa("DV",x.getMaDV());
+    private boolean khop(Object[] dong, int cot, String tuKhoa){
+        for(int i=0;i<dong.length;i++){
+            if(cot>=0 && cot!=i){
+                continue;
             }
+            String giaTri=dong[i].toString().toLowerCase(Locale.ROOT);
+            if(giaTri.contains(tuKhoa)){
+                return true;
+            }
+            if(giaTri.endsWith(" vnđ") && giaTri.replace(".", "").contains(tuKhoa)){
+                return true;
+            }
+        }
+        return false;
+    }
+    private String tien(long n){
+        return String.format(Locale.forLanguageTag("vi-VN"), "%,d VNĐ", n);
+    }
+    private boolean xacNhan(java.awt.Component cha, String cauHoi){
+        return JOptionPane.showConfirmDialog(cha, cauHoi, "Xác nhận",
+                JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION;
+    }
+
+    private static void kiemTra(boolean dung, String loi){
+        if(!dung){
+            throw new IllegalArgumentException(loi);
+        }
+    }
+    private static boolean trungTen(String a,String b){
+        return a.trim().replaceAll("\\s+"," ").equalsIgnoreCase(b.trim().replaceAll("\\s+"," "));
+    }
+    private static String nhap(String s, String ten){
+        kiemTra(s!=null && !s.isBlank(), "Vui lòng nhập "+ten);
+        return s.trim();
+    }
+    private static long so(String s, String ten){
+        try{
+            long n=Long.parseLong(s);
+            kiemTra(n>=0, ten+" không được âm.");
+            return n;
+        } catch (NumberFormatException e){
+            throw new IllegalArgumentException(ten+" cần là số nguyên hợp lệ.");
         }
     }
 
-    private void themCSDL(DichVu x){
-        String sql="INSERT INTO DichVu (MaDV,TenDV,DonGia,TrangThai) VALUES (?,?,?,?)";
-        try(Connection conn=KetNoiCSDL.ketNoi()){
-            try{
-                TrangChu.batDauGhi(conn);
-                try(PreparedStatement prest=conn.prepareStatement(sql)){
-                    prest.setString(1,x.getMaDV());
-                    prest.setString(2,x.getTenDV());
-                    prest.setLong(3,x.getDonGia());
-                    prest.setString(4,x.getTrangThai());
-                    if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
-                }
-                TrangChu.luuGiaoDich(conn,"DV");
-            }catch(SQLException ex){
-                conn.rollback();
-                throw ex;
-            }
-        }catch(SQLException ex){
-            TrangChu.loiGhi(ex);
-        }
+    private static DichVu docDichVu(ResultSet rs) throws SQLException{
+        DichVu x= new DichVu(rs.getString("MaDV"), rs.getString("TenDV"),
+                rs.getLong("DonGia"), rs.getString("TrangThai"));
+        return x;
     }
 
-    private void suaCSDL(DichVu x){
-        String sql="UPDATE DichVu SET TenDV=?,DonGia=?,TrangThai=? WHERE MaDV=?";
-        try(Connection conn=KetNoiCSDL.ketNoi()){
-            try{
-                TrangChu.batDauGhi(conn);
-                try(PreparedStatement prest=conn.prepareStatement(sql)){
-                    prest.setString(1,x.getTenDV());
-                    prest.setLong(2,x.getDonGia());
-                    prest.setString(3,x.getTrangThai());
-                    prest.setString(4,x.getMaDV());
-                    if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
-                }
-                TrangChu.luuGiaoDich(conn,null);
-            }catch(SQLException ex){
-                conn.rollback();
-                throw ex;
-            }
-        }catch(SQLException ex){
-            TrangChu.loiGhi(ex);
-        }
+    public static java.util.List<DichVu> dsDichVu(){
+        return KetNoiCSDL.truyVan("SELECT * FROM DichVu ORDER BY MaDV", QuanLyDichVu::docDichVu);
     }
 
-    private void xoaCSDL(DichVu x){
-        String sql="DELETE FROM DichVu WHERE MaDV=?";
-        try(Connection conn=KetNoiCSDL.ketNoi()){
-            try{
-                TrangChu.batDauGhi(conn);
-                try(PreparedStatement prest=conn.prepareStatement(sql)){
-                    prest.setString(1,x.getMaDV());
-                    if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
-                }
-                TrangChu.luuGiaoDich(conn,null);
-            }catch(SQLException ex){
-                conn.rollback();
-                throw ex;
-            }
-        }catch(SQLException ex){
-            TrangChu.loiGhi(ex);
-        }
+    public static DichVu timDichVu(String ma){
+        return KetNoiCSDL.timMot("SELECT * FROM DichVu WHERE MaDV=?", QuanLyDichVu::docDichVu, ma);
     }
-
-
 
     private void lamMoi(){
         txtTenDV.setText("");
@@ -117,7 +98,7 @@ public class QuanLyDichVu extends javax.swing.JPanel {
         dichVuHienThi.clear();
         String tuKhoa=txtTim.getText().trim().toLowerCase(java.util.Locale.ROOT);
         int cot=cboTieuChi.getSelectedIndex()-1;
-        for(DichVu x:dsDichVu){
+        for(DichVu x:dsDichVu()){
             Object[] dong= { x.getTenDV(), tien(x.getDonGia()), x.getTrangThai() };
             if(khop(dong, cot, tuKhoa)){
                 dichVuHienThi.add(x);
@@ -125,37 +106,26 @@ public class QuanLyDichVu extends javax.swing.JPanel {
             }
         }
         lblSoDong.setText("Số dòng: "+model.getRowCount());
-        GiaoDienChung.canCot(tblDichVu);
     }
     private DichVu daChon(){
         int dong=tblDichVu.getSelectedRow();
         kiemTra(dong>=0, "Hãy chọn một dòng trong bảng.");
-        return dichVuHienThi.get(tblDichVu.convertRowIndexToModel(dong));
+        DichVu banGhi=timDichVu(dichVuHienThi.get(tblDichVu.convertRowIndexToModel(dong)).getMaDV());
+        kiemTra(banGhi!=null, "Bản ghi không còn tồn tại. Hãy làm mới danh sách.");
+        return banGhi;
     }
-    private void kiemTraXoa(DichVu x){
-        for(DangKyDichVu item:dsDangKyDV){
-            kiemTra(!item.getMaDV().equals(x.getMaDV()), "Đã có đăng ký dịch vụ "+x.getTenDV());
-        }
-    }
-    private void luu(DichVu x, DichVu cu){
+    private void kiemTraLuu(DichVu x, DichVu cu){
         if(cu==null){
             kiemTra(timDichVu(x.getMaDV())==null, "Mã đã tồn tại.");
         } else{
             kiemTra(x.getMaDV().equals(cu.getMaDV()), "Không đổi mã đã chọn.");
         }
-        for(DichVu dv:dsDichVu){
-            kiemTra(dv==cu || !trungTen(dv.getTenDV(),x.getTenDV()), "Tên dịch vụ đã tồn tại.");
+        for(DichVu dv:dsDichVu()){
+            kiemTra((cu!=null && dv.getMaDV().equalsIgnoreCase(cu.getMaDV())) || !trungTen(dv.getTenDV(),x.getTenDV()), "Tên dịch vụ đã tồn tại.");
         }
-        kiemTra(x.getTenDV().length()<=150,"Tên dịch vụ tối đa 150 ký tự.");
-        int i=dsDichVu.indexOf(cu);
-        if(cu==null){
-            dsDichVu.add(x);
-        }
-        else{
-            dsDichVu.set(i, x);
-        }
-        if(cu==null) themCSDL(x);
-        else suaCSDL(x);
+    }
+
+    private void sauKhiLuu(DichVu x){
         lamMoi();
         lblSoDong.setText("Đã lưu "+x.getTenDV()+"   •   "+lblSoDong.getText());
     }
@@ -165,7 +135,11 @@ public class QuanLyDichVu extends javax.swing.JPanel {
      */
     public QuanLyDichVu(){
         initComponents();
-        GiaoDienChung.bang(tblDichVu, 1);
+        tblDichVu.getTableHeader().setFont(tblDichVu.getFont().deriveFont(java.awt.Font.BOLD, 13f));
+        tblDichVu.getTableHeader().setPreferredSize(new java.awt.Dimension(0, 34));
+        DefaultTableCellRenderer phai= new DefaultTableCellRenderer();
+        phai.setHorizontalAlignment(SwingConstants.RIGHT);
+        tblDichVu.getColumnModel().getColumn(1).setCellRenderer(phai);
         lamMoi();
     }
 
@@ -176,7 +150,29 @@ public class QuanLyDichVu extends javax.swing.JPanel {
             long dongia=so(txtDonGia.getText().trim(), "Đơn giá");
             String trangthai=nhap((String) cboTrangThai.getSelectedItem(), "Trạng thái");
             DichVu x= new DichVu(madv, tendv, dongia, trangthai);
-            luu(x, null);
+            kiemTraLuu(x, null);
+
+            String sql="INSERT INTO DichVu (MaDV,TenDV,DonGia,TrangThai) VALUES (?,?,?,?)";
+            try(Connection conn=KetNoiCSDL.ketNoi()){
+                conn.setAutoCommit(false);
+                try{
+                    try(PreparedStatement prest=conn.prepareStatement(sql)){
+                        prest.setString(1,x.getMaDV());
+                        prest.setString(2,x.getTenDV());
+                        prest.setLong(3,x.getDonGia());
+                        prest.setString(4,x.getTrangThai());
+                        if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
+                    }
+                    TrangChu.capNhatSoThuTu(conn,"DV");
+                    conn.commit();
+                }catch(SQLException | RuntimeException ex){
+                    conn.rollback();
+                    throw ex;
+                }
+            }catch(SQLException ex){
+                TrangChu.loiGhi(ex);
+            }
+            sauKhiLuu(x);
         } catch (IllegalArgumentException ex){
             JOptionPane.showMessageDialog(this, ex.getMessage());
         }
@@ -190,7 +186,20 @@ public class QuanLyDichVu extends javax.swing.JPanel {
             long dongia=so(txtDonGia.getText().trim(), "Đơn giá");
             String trangthai=nhap((String) cboTrangThai.getSelectedItem(), "Trạng thái");
             DichVu x= new DichVu(madv, tendv, dongia, trangthai);
-            luu(x, cu);
+            kiemTraLuu(x, cu);
+
+            String sql="UPDATE DichVu SET TenDV=?,DonGia=?,TrangThai=? WHERE MaDV=?";
+            try(Connection conn=KetNoiCSDL.ketNoi();
+                PreparedStatement prest=conn.prepareStatement(sql)){
+                prest.setString(1,x.getTenDV());
+                prest.setLong(2,x.getDonGia());
+                prest.setString(3,x.getTrangThai());
+                prest.setString(4,x.getMaDV());
+                if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
+            }catch(SQLException ex){
+                TrangChu.loiGhi(ex);
+            }
+            sauKhiLuu(x);
         } catch (IllegalArgumentException ex){
             JOptionPane.showMessageDialog(this, ex.getMessage());
         }
@@ -199,12 +208,20 @@ public class QuanLyDichVu extends javax.swing.JPanel {
     private void btnXoaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnXoaActionPerformed
         try{
             DichVu x=daChon();
-            kiemTraXoa(x);
+            for(DangKyDichVu item:dsDangKyDV()){
+                kiemTra(!item.getMaDV().equals(x.getMaDV()), "Đã có đăng ký dịch vụ "+x.getTenDV());
+            }
             if(!xacNhan(this, "Xóa dịch vụ "+x.getTenDV()+"?")){
                 return;
             }
-            dsDichVu.remove(x);
-            xoaCSDL(x);
+            String sql="DELETE FROM DichVu WHERE MaDV=?";
+            try(Connection conn=KetNoiCSDL.ketNoi();
+                PreparedStatement prest=conn.prepareStatement(sql)){
+                prest.setString(1,x.getMaDV());
+                if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
+            }catch(SQLException ex){
+                TrangChu.loiGhi(ex);
+            }
             lamMoi();
         } catch (IllegalArgumentException ex){
             JOptionPane.showMessageDialog(this, ex.getMessage());
@@ -388,6 +405,14 @@ public class QuanLyDichVu extends javax.swing.JPanel {
                 return false;
             }
         });
+        tblDichVu.setAutoCreateRowSorter(true);
+        tblDichVu.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_OFF);
+        tblDichVu.setFillsViewportHeight(true);
+        tblDichVu.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        tblDichVu.getTableHeader().setReorderingAllowed(false);
+        tblDichVu.getColumnModel().getColumn(0).setPreferredWidth(412);
+        tblDichVu.getColumnModel().getColumn(1).setPreferredWidth(280);
+        tblDichVu.getColumnModel().getColumn(2).setPreferredWidth(308);
         tblDichVu.addMouseListener(new java.awt.event.MouseAdapter() {
             public void mouseClicked(java.awt.event.MouseEvent evt) {
                 tblDichVuMouseClicked(evt);
