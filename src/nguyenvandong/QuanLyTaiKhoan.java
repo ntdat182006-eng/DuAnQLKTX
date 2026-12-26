@@ -5,7 +5,6 @@
 package nguyenvandong;
 
 import java.util.Locale;
-import xacthuc.MatKhau;
 import static xacthuc.PhienDangNhap.nguoiDungHienTai;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -67,53 +66,38 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
     }
 
 
+    private static boolean laAdmin(){
+        return nguoiDungHienTai!=null && "admin".equalsIgnoreCase(nguoiDungHienTai.getTenDangNhap());
+    }
+
     private void suaCSDL(TaiKhoan x){
-        String sql="UPDATE TaiKhoan SET HoTen=?,MatKhauHash=?,TrangThai=? WHERE TenDangNhap=?";
+        String sql="UPDATE TaiKhoan SET HoTen=?,TrangThai=? WHERE TenDangNhap=?";
         try(Connection conn=KetNoiCSDL.ketNoi();
             PreparedStatement prest=conn.prepareStatement(sql)){
             prest.setString(1,x.getHoTen());
-            prest.setString(2,x.getMatKhau());
-            prest.setString(3,x.getTrangThai());
-            prest.setString(4,x.getTenDangNhap());
+            prest.setString(2,x.getTrangThai());
+            prest.setString(3,x.getTenDangNhap());
             if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
         }catch(SQLException ex){
             TrangChu.loiGhi(ex);
         }
     }
 
-    private boolean dangNap;
-
-    private void doiTrangThai(){
-        int k=tblTaiKhoan.getSelectedRow();
-        if(dangNap || k<0 || !txtTenDangNhap.getText().equals(tblTaiKhoan.getValueAt(k,0))) return;
-        TaiKhoan cu=daChon();
-        String tt=(String)cboTrangThai.getSelectedItem();
-        if(cu==null || cu.getTrangThai().equals(tt)) return;
-        try{
-            TaiKhoan x=new TaiKhoan(cu.getTenDangNhap(),cu.getHoTen(),cu.getMatKhau(),tt);
-            kiemTraTaiKhoan(x,cu);
-            suaCSDL(x);
-            tblTaiKhoan.setValueAt(tt,k,2);
-            lblSoDong.setText("Đã lưu trạng thái của "+cu.getTenDangNhap());
-        }catch(IllegalArgumentException ex){
-            lamMoi();
-            JOptionPane.showMessageDialog(this,ex.getMessage());
-        }
-    }
-
     private void lamMoi(){
         txtTenDangNhap.setText("");
         txtHoTen.setText("");
-        txtMatKhau.setText("");
         if(cboTrangThai.getItemCount()>0){
             cboTrangThai.setSelectedIndex(0);
         }
-        txtTenDangNhap.setEditable(true);
-        txtMatKhau.setEnabled(true);
         txtTim.setText("");
         hienThi();
     }
     private void hienThi(){
+        boolean duocSua=laAdmin();
+        btnSua.setEnabled(duocSua);
+        btnXoa.setEnabled(duocSua);
+        txtHoTen.setEditable(duocSua);
+        cboTrangThai.setEnabled(duocSua);
         DefaultTableModel model= (DefaultTableModel) tblTaiKhoan.getModel();
         model.setRowCount(0);
         String tuKhoa=txtTim.getText().trim().toLowerCase(java.util.Locale.ROOT);
@@ -133,15 +117,6 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
         kiemTra(banGhi!=null, "Bản ghi không còn tồn tại. Hãy làm mới danh sách.");
         return banGhi;
     }
-    private void kiemTraLuu(TaiKhoan x, TaiKhoan cu){
-        if(cu==null){
-            kiemTra(timTaiKhoan(x.getTenDangNhap())==null, "Trùng mã hoặc tên đăng nhập.");
-        } else{
-            kiemTra(x.getTenDangNhap().equals(cu.getTenDangNhap()), "Không đổi mã đã chọn.");
-        }
-        kiemTraTaiKhoan(x, cu);
-    }
-
     private void sauKhiLuu(TaiKhoan x){
         lamMoi();
         lblSoDong.setText("Đã lưu "+x.getTenDangNhap()+"   •   "+lblSoDong.getText());
@@ -154,46 +129,18 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
         initComponents();
         tblTaiKhoan.getTableHeader().setFont(tblTaiKhoan.getFont().deriveFont(java.awt.Font.BOLD, 13f));
         tblTaiKhoan.getTableHeader().setPreferredSize(new java.awt.Dimension(0, 34));
-        cboTrangThai.addActionListener(e -> doiTrangThai());
         lamMoi();
     }
 
-    private void btnThemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnThemActionPerformed
-        try{
-            String tendangnhap=txtTenDangNhap.getText(),
-                   hoten=nhap(txtHoTen.getText().trim(), "Họ tên"),
-                   matkhau= new String(txtMatKhau.getPassword()),
-                   trangthai=nhap((String) cboTrangThai.getSelectedItem(), "Trạng thái");
-            TaiKhoan x= new TaiKhoan(tendangnhap, hoten, matkhau, trangthai);
-            kiemTraLuu(x, null);
-            x.setMatKhau(MatKhau.bam(x.getMatKhau()));
-
-            String sql="INSERT INTO TaiKhoan (TenDangNhap,HoTen,MatKhauHash,TrangThai) VALUES (?,?,?,?)";
-            try(Connection conn=KetNoiCSDL.ketNoi();
-                PreparedStatement prest=conn.prepareStatement(sql)){
-                prest.setString(1,x.getTenDangNhap());
-                prest.setString(2,x.getHoTen());
-                prest.setString(3,x.getMatKhau());
-                prest.setString(4,x.getTrangThai());
-                if(prest.executeUpdate()!=1) throw new SQLException("Không tìm thấy bản ghi.");
-            }catch(SQLException ex){
-                TrangChu.loiGhi(ex);
-            }
-            sauKhiLuu(x);
-        } catch (IllegalArgumentException ex){
-            JOptionPane.showMessageDialog(this, ex.getMessage());
-        }
-    }//GEN-LAST:event_btnThemActionPerformed
-
     private void btnSuaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnSuaActionPerformed
+        if(!laAdmin()) return;
         try{
             TaiKhoan cu=daChon();
             String tendangnhap=txtTenDangNhap.getText(),
                    hoten=nhap(txtHoTen.getText().trim(), "Họ tên"),
-                   matkhau=cu.getMatKhau(),
                    trangthai=nhap((String) cboTrangThai.getSelectedItem(), "Trạng thái");
-            TaiKhoan x= new TaiKhoan(tendangnhap, hoten, matkhau, trangthai);
-            kiemTraLuu(x, cu);
+            TaiKhoan x= new TaiKhoan(tendangnhap, hoten, cu.getMatKhau(), trangthai);
+            kiemTraTaiKhoan(x, cu);
             suaCSDL(x);
             if(dangDung(cu)) nguoiDungHienTai=x;
             sauKhiLuu(x);
@@ -203,10 +150,11 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
     }//GEN-LAST:event_btnSuaActionPerformed
 
     private void btnXoaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnXoaActionPerformed
+        if(!laAdmin()) return;
         try{
             TaiKhoan x=daChon();
             choPhepKhoa(x);
-            if(!xacNhan(this, "Xóa "+x.getTenDangNhap()+"?")){
+            if(!xacNhan(this, "Xóa "+x.getTenDangNhap()+"?") || !laAdmin()){
                 return;
             }
             String sql="DELETE FROM TaiKhoan WHERE TenDangNhap=?";
@@ -238,12 +186,7 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
         }
         txtTenDangNhap.setText(tblTaiKhoan.getValueAt(k, 0)+"");
         txtHoTen.setText(tblTaiKhoan.getValueAt(k, 1)+"");
-        txtMatKhau.setText("");
-        dangNap=true;
         cboTrangThai.setSelectedItem(tblTaiKhoan.getValueAt(k, 2));
-        dangNap=false;
-        txtTenDangNhap.setEditable(false);
-        txtMatKhau.setEnabled(false);
     }//GEN-LAST:event_tblTaiKhoanMouseClicked
 
     /**
@@ -263,15 +206,11 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
         pnlHoTen = new javax.swing.JPanel();
         lblHoTen = new javax.swing.JLabel();
         txtHoTen = new javax.swing.JTextField();
-        pnlMatKhau = new javax.swing.JPanel();
-        lblMatKhau = new javax.swing.JLabel();
-        txtMatKhau = new javax.swing.JPasswordField();
         pnlTrangThai = new javax.swing.JPanel();
         lblTrangThai = new javax.swing.JLabel();
         cboTrangThai = new javax.swing.JComboBox<String>();
         pnlThaoTac = new javax.swing.JPanel();
         pnlNut = new javax.swing.JPanel();
-        btnThem = new javax.swing.JButton();
         btnSua = new javax.swing.JButton();
         btnXoa = new javax.swing.JButton();
         btnTim = new javax.swing.JButton();
@@ -301,6 +240,7 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
         lblTenDangNhap.setText("Tên đăng nhập");
         lblTenDangNhap.setForeground(new java.awt.Color(0x475569));
         pnlTenDangNhap.add(lblTenDangNhap, java.awt.BorderLayout.NORTH);
+        txtTenDangNhap.setEditable(false);
         txtTenDangNhap.setPreferredSize(new java.awt.Dimension(170, 35));
         pnlTenDangNhap.add(txtTenDangNhap, java.awt.BorderLayout.CENTER);
         pnlNhapLieu.add(pnlTenDangNhap);
@@ -312,14 +252,6 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
         txtHoTen.setPreferredSize(new java.awt.Dimension(170, 35));
         pnlHoTen.add(txtHoTen, java.awt.BorderLayout.CENTER);
         pnlNhapLieu.add(pnlHoTen);
-        pnlMatKhau.setBackground(new java.awt.Color(0xFFFFFF));
-        pnlMatKhau.setLayout(new java.awt.BorderLayout(3, 3));
-        lblMatKhau.setText("Mật khẩu");
-        lblMatKhau.setForeground(new java.awt.Color(0x475569));
-        pnlMatKhau.add(lblMatKhau, java.awt.BorderLayout.NORTH);
-        txtMatKhau.setPreferredSize(new java.awt.Dimension(170, 35));
-        pnlMatKhau.add(txtMatKhau, java.awt.BorderLayout.CENTER);
-        pnlNhapLieu.add(pnlMatKhau);
         pnlTrangThai.setBackground(new java.awt.Color(0xFFFFFF));
         pnlTrangThai.setLayout(new java.awt.BorderLayout(3, 3));
         lblTrangThai.setText("Trạng thái");
@@ -335,17 +267,6 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
         pnlThaoTac.setLayout(new java.awt.GridLayout(0, 1, 3, 3));
         pnlNut.setBackground(new java.awt.Color(0xFFFFFF));
         pnlNut.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 5, 5));
-        btnThem.setBackground(new java.awt.Color(0x047857));
-        btnThem.setForeground(java.awt.Color.WHITE);
-        btnThem.setFont(new java.awt.Font("Segoe UI", 1, 13));
-        btnThem.setPreferredSize(new java.awt.Dimension(94, 36));
-        btnThem.setText("Thêm");
-        btnThem.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnThemActionPerformed(evt);
-            }
-        });
-        pnlNut.add(btnThem);
         btnSua.setBackground(new java.awt.Color(0x2563EB));
         btnSua.setForeground(java.awt.Color.WHITE);
         btnSua.setFont(new java.awt.Font("Segoe UI", 1, 13));
@@ -445,15 +366,11 @@ public class QuanLyTaiKhoan extends javax.swing.JPanel {
     private javax.swing.JPanel pnlHoTen;
     private javax.swing.JLabel lblHoTen;
     private javax.swing.JTextField txtHoTen;
-    private javax.swing.JPanel pnlMatKhau;
-    private javax.swing.JLabel lblMatKhau;
-    private javax.swing.JPasswordField txtMatKhau;
     private javax.swing.JPanel pnlTrangThai;
     private javax.swing.JLabel lblTrangThai;
     private javax.swing.JComboBox<String> cboTrangThai;
     private javax.swing.JPanel pnlThaoTac;
     private javax.swing.JPanel pnlNut;
-    private javax.swing.JButton btnThem;
     private javax.swing.JButton btnSua;
     private javax.swing.JButton btnXoa;
     private javax.swing.JButton btnTim;
